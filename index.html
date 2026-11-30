@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>L&amp;D Dashboard — HonorVet Technologies</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ═══════════════════════════ LANDING / UPLOAD SCREEN ═══ -->
+<div id="upload-screen">
+  <div class="upload-hero">
+    <div class="upload-brand">
+      <div class="brand-mark">HV</div>
+      <div class="brand-words">
+        <div class="brand-name">HonorVet Technologies</div>
+        <div class="brand-product">L&amp;D Dashboard</div>
+      </div>
+    </div>
+
+    <h1 class="upload-title">Learning &amp; Development Dashboard</h1>
+    <p class="upload-desc">Track every employee — active or inactive — and their training records in one place. Upload your workbook to get started, or continue where you left off.</p>
+
+    <div class="landing-actions">
+      <div class="resume-card" id="resume-card" style="display:none">
+        <div>
+          <div class="rc-label" id="resume-label">You have unsaved data in this browser</div>
+          <div class="rc-sub" id="resume-sub"></div>
+        </div>
+        <button class="btn btn-primary sm" onclick="resumeLocalData()">Continue</button>
+      </div>
+
+      <div class="drop-zone" id="drop-zone"
+           ondragover="evDragOver(event)" ondragleave="evDragLeave(event)" ondrop="evDrop(event)">
+        <div class="dz-icon">📊</div>
+        <div class="dz-title">Upload Workbook</div>
+        <div class="dz-hint">An .xlsx file with an <strong>Employees</strong> sheet and a <strong>Training Records</strong> sheet.<br>Don't have one yet? Download the template below.</div>
+        <input type="file" id="file-input" accept=".xlsx,.xls" hidden onchange="evFileInput(event)">
+        <button class="btn btn-outline sm" onclick="document.getElementById('file-input').click()">Choose File</button>
+      </div>
+
+      <div id="upload-error" class="upload-error" style="display:none"></div>
+
+      <div class="landing-links">
+        <button onclick="downloadTemplate()">⬇ Download blank template</button>
+        <button onclick="loadSampleData()">▶ Explore with sample data</button>
+        <button onclick="startBlank()">+ Start from scratch</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════ APP SHELL ═══════════════════ -->
+<div id="app-shell">
+
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="brand-mark sm">HV</div>
+      <div class="topbar-title">L&amp;D Dashboard</div>
+      <span class="unsaved-pill" id="unsaved-pill"><span class="dot"></span> Unsaved changes — export to share</span>
+    </div>
+    <div class="topbar-right">
+      <span class="field-hint" id="file-name-label" style="color:rgba(255,255,255,.6)"></span>
+      <button class="btn btn-outline sm" style="border-color:rgba(255,255,255,.3);color:#fff" onclick="exportWorkbook()">⬇ Export Workbook</button>
+      <button class="btn btn-ghost sm" style="color:rgba(255,255,255,.75)" onclick="goToLanding()">Switch File</button>
+    </div>
+  </div>
+
+  <div class="tabbar">
+    <div class="tab active" data-view="overview" onclick="switchTab('overview')">Overview</div>
+    <div class="tab" data-view="employees" onclick="switchTab('employees')">Employees</div>
+    <div class="tab" data-view="training" onclick="switchTab('training')">Training Records</div>
+    <div class="tab" data-view="data" onclick="switchTab('data')">Data &amp; Export</div>
+  </div>
+
+  <!-- ── OVERVIEW ── -->
+  <div class="view active" id="view-overview">
+    <div class="kpi-grid" id="kpi-grid"></div>
+    <div class="charts-grid">
+      <div class="card">
+        <div class="card-title">Training Status Breakdown</div>
+        <div class="chart-wrap"><canvas id="chart-status"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Completion Rate by Department</div>
+        <div class="chart-wrap"><canvas id="chart-dept"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Headcount by Department (Active)</div>
+        <div class="chart-wrap"><canvas id="chart-headcount"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">New Hires (Last 12 Weeks)</div>
+        <div class="chart-wrap"><canvas id="chart-hires"></canvas></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">
+        <span>Overdue Trainings</span>
+        <span class="field-hint" id="overdue-count-label"></span>
+      </div>
+      <div class="table-wrap"><div class="table-scroll">
+        <table class="data-table" id="table-overdue"><thead><tr>
+          <th>Employee</th><th>Department</th><th>Training</th><th>Due Date</th><th>Days Overdue</th>
+        </tr></thead><tbody></tbody></table>
+      </div></div>
+    </div>
+  </div>
+
+  <!-- ── EMPLOYEES ── -->
+  <div class="view" id="view-employees">
+    <div class="toolbar">
+      <div class="search-box">🔍 <input type="text" id="emp-search" placeholder="Search name, ID, email, manager…" oninput="renderEmployeesTable()"></div>
+      <select class="filter-select" id="emp-filter-status" onchange="renderEmployeesTable()">
+        <option value="">All statuses</option>
+        <option value="Active">Active</option>
+        <option value="Inactive">Inactive</option>
+      </select>
+      <select class="filter-select" id="emp-filter-dept" onchange="renderEmployeesTable()">
+        <option value="">All departments</option>
+      </select>
+      <div class="spacer"></div>
+      <button class="btn btn-primary sm" onclick="openEmployeeModal()">+ Add Employee</button>
+    </div>
+    <div class="table-wrap"><div class="table-scroll">
+      <table class="data-table" id="table-employees"><thead><tr>
+        <th>Employee ID</th><th>Name</th><th>Department</th><th>Title</th><th>Manager</th>
+        <th>Join Date</th><th>Status</th><th>Exit Date</th><th></th>
+      </tr></thead><tbody></tbody></table>
+    </div></div>
+  </div>
+
+  <!-- ── TRAINING RECORDS ── -->
+  <div class="view" id="view-training">
+    <div class="toolbar">
+      <div class="search-box">🔍 <input type="text" id="trn-search" placeholder="Search employee or training…" oninput="renderTrainingTable()"></div>
+      <select class="filter-select" id="trn-filter-status" onchange="renderTrainingTable()">
+        <option value="">All statuses</option>
+        <option value="Not Started">Not Started</option>
+        <option value="In Progress">In Progress</option>
+        <option value="Completed">Completed</option>
+        <option value="Overdue">Overdue</option>
+      </select>
+      <div class="spacer"></div>
+      <button class="btn btn-primary sm" onclick="openTrainingModal()">+ Add Training Record</button>
+    </div>
+    <div class="table-wrap"><div class="table-scroll">
+      <table class="data-table" id="table-training"><thead><tr>
+        <th>Employee</th><th>Training</th><th>Category</th><th>Assigned</th><th>Due</th>
+        <th>Completed</th><th>Status</th><th>Notes</th><th></th>
+      </tr></thead><tbody></tbody></table>
+    </div></div>
+  </div>
+
+  <!-- ── DATA & EXPORT ── -->
+  <div class="view" id="view-data">
+    <div class="data-grid">
+      <div class="card data-card">
+        <div class="dc-icon">⬇️</div>
+        <div class="dc-title">Export Updated Workbook</div>
+        <div class="dc-desc">Download the current data as an .xlsx file. Share this file with teammates or commit it to the repo so everyone stays in sync.</div>
+        <button class="btn btn-primary sm" onclick="exportWorkbook()">Export .xlsx</button>
+      </div>
+      <div class="card data-card">
+        <div class="dc-icon">⬆️</div>
+        <div class="dc-title">Upload a Different Workbook</div>
+        <div class="dc-desc">Replace all data currently loaded with a fresh workbook. Any unsaved changes here will be lost unless you export first.</div>
+        <button class="btn btn-outline sm" onclick="document.getElementById('file-input-2').click()">Choose File</button>
+        <input type="file" id="file-input-2" accept=".xlsx,.xls" hidden onchange="evFileInput(event)">
+      </div>
+      <div class="card data-card">
+        <div class="dc-icon">📄</div>
+        <div class="dc-title">Download Blank Template</div>
+        <div class="dc-desc">Get a starter workbook with the exact column headers this dashboard expects, plus one example row per sheet.</div>
+        <button class="btn btn-outline sm" onclick="downloadTemplate()">Download Template</button>
+      </div>
+      <div class="card data-card">
+        <div class="dc-icon">⚠️</div>
+        <div class="dc-title">Reset All Data</div>
+        <div class="dc-desc">Clears everything loaded in this browser, including autosaved data. This cannot be undone — export first if you want to keep it.</div>
+        <button class="btn btn-danger sm" onclick="confirmReset()">Reset Data</button>
+      </div>
+    </div>
+    <div class="card" style="margin-top:18px">
+      <div class="card-title">How this works</div>
+      <p style="font-size:13px;color:var(--txt2);line-height:1.7">
+        This dashboard runs entirely in your browser — there's no server or database. Your workbook is parsed on upload, changes autosave to this browser only, and <strong>Export Workbook</strong> is how you turn in-app edits into a file you can share with other L&amp;D/HR teammates (e.g. re-upload to a shared drive or commit to this repo's <code>/data</code> folder) so everyone works from the same source of truth.
+      </p>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════ MODALS ═══════════════════════ -->
+<div class="modal-overlay" id="modal-employee">
+  <div class="modal">
+    <div class="modal-header"><h3 id="emp-modal-title">Add Employee</h3><button class="icon-btn" onclick="closeModal('modal-employee')">✕</button></div>
+    <div class="modal-body">
+      <input type="hidden" id="emp-edit-id">
+      <div class="field-row">
+        <div class="field"><label>Employee ID</label><input type="text" id="emp-id" placeholder="e.g. HV-1042"></div>
+        <div class="field"><label>Full Name *</label><input type="text" id="emp-name"></div>
+      </div>
+      <div class="field"><label>Email</label><input type="email" id="emp-email"></div>
+      <div class="field-row">
+        <div class="field"><label>Department</label><input type="text" id="emp-dept" list="dept-list"></div>
+        <div class="field"><label>Job Title</label><input type="text" id="emp-title"></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Manager</label><input type="text" id="emp-manager"></div>
+        <div class="field"><label>Location</label><input type="text" id="emp-location"></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Join Date *</label><input type="date" id="emp-join"></div>
+        <div class="field"><label>Status</label>
+          <select id="emp-status" onchange="toggleExitDate()">
+            <option>Active</option><option>Inactive</option>
+          </select>
+        </div>
+      </div>
+      <div class="field" id="emp-exit-field" style="display:none">
+        <label>Exit Date</label><input type="date" id="emp-exit">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline sm" onclick="closeModal('modal-employee')">Cancel</button>
+      <button class="btn btn-primary sm" onclick="saveEmployee()">Save Employee</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-training">
+  <div class="modal">
+    <div class="modal-header"><h3 id="trn-modal-title">Add Training Record</h3><button class="icon-btn" onclick="closeModal('modal-training')">✕</button></div>
+    <div class="modal-body">
+      <input type="hidden" id="trn-edit-id">
+      <div class="field"><label>Employee *</label><select id="trn-employee"></select></div>
+      <div class="field"><label>Training Name *</label><input type="text" id="trn-name" list="training-list"></div>
+      <div class="field"><label>Category</label><input type="text" id="trn-category" placeholder="e.g. Compliance, Onboarding, Technical"></div>
+      <div class="field-row">
+        <div class="field"><label>Assigned Date</label><input type="date" id="trn-assigned"></div>
+        <div class="field"><label>Due Date</label><input type="date" id="trn-due"></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>Status</label>
+          <select id="trn-status" onchange="toggleCompletedDate()">
+            <option>Not Started</option><option>In Progress</option><option>Completed</option>
+          </select>
+        </div>
+        <div class="field" id="trn-completed-field" style="display:none">
+          <label>Completed Date</label><input type="date" id="trn-completed">
+        </div>
+      </div>
+      <div class="field"><label>Notes</label><textarea id="trn-notes" rows="2"></textarea></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline sm" onclick="closeModal('modal-training')">Cancel</button>
+      <button class="btn btn-primary sm" onclick="saveTraining()">Save Record</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-confirm">
+  <div class="modal" style="max-width:380px">
+    <div class="modal-header"><h3 id="confirm-title">Are you sure?</h3></div>
+    <div class="modal-body"><p id="confirm-body" style="font-size:13px;color:var(--txt2);line-height:1.6"></p></div>
+    <div class="modal-footer">
+      <button class="btn btn-outline sm" onclick="closeModal('modal-confirm')">Cancel</button>
+      <button class="btn btn-danger sm" id="confirm-action-btn">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<datalist id="dept-list"></datalist>
+<datalist id="training-list"></datalist>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>
