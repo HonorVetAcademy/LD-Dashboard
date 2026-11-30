@@ -28,7 +28,9 @@ let charts = {};
 const EMP_ALIASES = {
   id: ['employeeid', 'empid', 'id', 'empcode'],
   name: ['fullname', 'name', 'employeename'],
-  email: ['email', 'emailaddress', 'emailid'],
+  personalEmail: ['personalemail', 'homeemail', 'privateemail'],
+  workEmail: ['workemail', 'companyemail', 'officialemail', 'corporateemail', 'businessemail'],
+  email: ['email', 'emailaddress', 'emailid'], // generic/legacy single column — classified by domain below when no explicit personal/work column exists
   department: ['department', 'dept', 'vertical'],
   title: ['jobtitle', 'title', 'role', 'designation'],
   manager: ['manager', 'reportingmanager'],
@@ -99,6 +101,11 @@ function escapeHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 function uid(prefix) { return prefix + '-' + Math.random().toString(36).slice(2, 8).toUpperCase(); }
+const PERSONAL_EMAIL_HINTS = ['gmail', 'yahoo', 'outlook', 'hotmail', 'icloud', 'live.com', 'rediffmail', 'rocketmail', 'protonmail', 'aol.com', 'msn.com', 'ymail'];
+function isPersonalEmailDomain(addr) {
+  const domain = String(addr || '').toLowerCase().split('@')[1] || '';
+  return PERSONAL_EMAIL_HINTS.some(h => domain.includes(h));
+}
 function debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; }
 
 /* ───────────────────────── PARSING WORKBOOK ─────────────────────────
@@ -127,10 +134,17 @@ function parseEmployeeRows(ws, forcedStatus) {
   rows.forEach(r => {
     const m = mapRow(r, EMP_ALIASES);
     if (!m.name && !m.id) return;
+    let personalEmail = String(m.personalEmail || '').trim();
+    let workEmail = String(m.workEmail || '').trim();
+    if (!personalEmail && !workEmail && m.email) {
+      const addr = String(m.email).trim();
+      if (addr) { if (isPersonalEmailDomain(addr)) personalEmail = addr; else workEmail = addr; }
+    }
     out.push({
       id: String(m.id || uid('EMP')),
       name: String(m.name || '').trim(),
-      email: String(m.email || '').trim(),
+      personalEmail,
+      workEmail,
       department: String(m.department || '').trim(),
       title: String(m.title || '').trim(),
       manager: String(m.manager || '').trim(),
@@ -242,7 +256,7 @@ function evFileInput(e) { if (e.target.files.length) readFile(e.target.files[0])
 /* ───────────────────────── TEMPLATE / SAMPLE / BLANK ───────────────────────── */
 function buildWorkbook(data) {
   const empRows = data.employees.map(e => ({
-    'Employee ID': e.id, 'Full Name': e.name, 'Email': e.email, 'Department': e.department,
+    'Employee ID': e.id, 'Full Name': e.name, 'Personal Email': e.personalEmail, 'Work Email': e.workEmail, 'Department': e.department,
     'Job Title': e.title, 'Manager': e.manager, 'Location': e.location,
     'Join Date': e.joinDate, 'Status': e.status, 'Exit Date': e.exitDate,
   }));
@@ -260,7 +274,7 @@ function buildWorkbook(data) {
 function downloadTemplate() {
   const sample = {
     employees: [{
-      id: 'EMP-1001', name: 'Jordan Smith', email: 'jordan.smith@example.com', department: 'Recruiting',
+      id: 'EMP-1001', name: 'Jordan Smith', personalEmail: 'jordan.smith.personal@gmail.com', workEmail: 'jordan.smith@example.com', department: 'Recruiting',
       title: 'Senior Recruiter', manager: 'Alex Rivera', location: 'Remote',
       joinDate: todayISO(), status: 'Active', exitDate: '',
     }],
@@ -314,7 +328,7 @@ function generateSampleData() {
     const join = new Date(Date.now() - joinDaysAgo * 86400000);
     const inactive = i % 7 === 6;
     return {
-      id: 'EMP-' + (1001 + i), name, email: name.toLowerCase().replace(' ', '.') + '@honorvet.com',
+      id: 'EMP-' + (1001 + i), name, personalEmail: '', workEmail: name.toLowerCase().replace(' ', '.') + '@honorvet.com',
       department: dept, title: dept + ' Associate', manager: names[(i + 3) % names.length],
       location: i % 3 === 0 ? 'Remote' : 'Onsite', joinDate: join.toISOString().slice(0, 10),
       status: inactive ? 'Inactive' : 'Active',
@@ -476,7 +490,8 @@ function openEmployeeModal(id) {
   document.getElementById('emp-id').value = emp ? emp.id : uid('EMP');
   document.getElementById('emp-id').disabled = !!emp;
   document.getElementById('emp-name').value = emp?.name || '';
-  document.getElementById('emp-email').value = emp?.email || '';
+  document.getElementById('emp-personal-email').value = emp?.personalEmail || '';
+  document.getElementById('emp-work-email').value = emp?.workEmail || '';
   document.getElementById('emp-dept').value = emp?.department || '';
   document.getElementById('emp-title').value = emp?.title || '';
   document.getElementById('emp-manager').value = emp?.manager || '';
@@ -496,7 +511,8 @@ function saveEmployee() {
   const status = document.getElementById('emp-status').value;
   const record = {
     id, name,
-    email: document.getElementById('emp-email').value.trim(),
+    personalEmail: document.getElementById('emp-personal-email').value.trim(),
+    workEmail: document.getElementById('emp-work-email').value.trim(),
     department: document.getElementById('emp-dept').value.trim(),
     title: document.getElementById('emp-title').value.trim(),
     manager: document.getElementById('emp-manager').value.trim(),
@@ -540,19 +556,20 @@ function renderEmployeesTable() {
   const rows = DATA.employees.filter(e => {
     if (fStatus && e.status !== fStatus) return false;
     if (fDept && e.department !== fDept) return false;
-    if (q && !(`${e.id} ${e.name} ${e.email} ${e.manager}`.toLowerCase().includes(q))) return false;
+    if (q && !(`${e.id} ${e.name} ${e.personalEmail} ${e.workEmail} ${e.manager}`.toLowerCase().includes(q))) return false;
     return true;
   }).sort((a, b) => a.name.localeCompare(b.name));
 
   const tbody = document.querySelector('#table-employees tbody');
   if (!rows.length) {
-    tbody.innerHTML = `<tr class="empty-row"><td colspan="9">No employees match these filters.</td></tr>`;
+    tbody.innerHTML = `<tr class="empty-row"><td colspan="10">No employees match these filters.</td></tr>`;
     return;
   }
   tbody.innerHTML = rows.map(e => `
     <tr>
       <td>${escapeHtml(e.id)}</td>
-      <td><strong>${escapeHtml(e.name)}</strong>${e.email ? `<div class="field-hint">${escapeHtml(e.email)}</div>` : ''}</td>
+      <td><strong>${escapeHtml(e.name)}</strong>${e.personalEmail ? `<div class="field-hint">personal: ${escapeHtml(e.personalEmail)}</div>` : ''}</td>
+      <td>${e.workEmail ? escapeHtml(e.workEmail) : '<span class="field-hint">—</span>'}</td>
       <td>${escapeHtml(e.department) || '—'}</td>
       <td>${escapeHtml(e.title) || '—'}</td>
       <td>${escapeHtml(e.manager) || '—'}</td>

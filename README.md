@@ -36,7 +36,8 @@ site on GitHub Pages with no backend or database.
 |---|---|
 | Employee ID | Any unique code; auto-generated if left blank |
 | Full Name | Required |
-| Email | |
+| Personal Email | |
+| Work Email | |
 | Department | Used for the department charts/filters |
 | Job Title | |
 | Manager | |
@@ -79,7 +80,17 @@ country-specific OJT lists, etc.) are ignored rather than guessed at.
 
 **Only L&D-relevant fields are ever read in** — Employee ID/Code, Name,
 Email, Department/Vertical, Title/Designation, Manager, Location, Join
-Date (`D.O.J`), Status, and Exit Date (`LWD` / Date of Resignation). Fields
+Date (`D.O.J`), Status, and Exit Date (`LWD` / Date of Resignation).
+
+**Personal vs. work email.** If your sheet has separate "Personal Email"
+and "Work Email" (or similarly-named) columns, those are used directly.
+If it only has one generic email column, the dashboard classifies each
+address by domain — common personal webmail providers (Gmail, Yahoo,
+Outlook/Hotmail/Live, iCloud, Rediffmail, ProtonMail, AOL, etc.) go into
+Personal Email, anything else goes into Work Email. This heuristic is a
+best effort, not a guarantee — check it against your data after import.
+
+Fields
 that sometimes live in the same real-world HR trackers but have nothing to
 do with training — PAN/Aadhar numbers, date of birth, home addresses,
 emergency contacts, blood group, father's name, document checklists, salary

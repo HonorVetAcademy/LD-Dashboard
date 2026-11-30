@@ -127,7 +127,7 @@
     </div>
     <div class="table-wrap"><div class="table-scroll">
       <table class="data-table" id="table-employees"><thead><tr>
-        <th>Employee ID</th><th>Name</th><th>Department</th><th>Title</th><th>Manager</th>
+        <th>Employee ID</th><th>Name</th><th>Work Email</th><th>Department</th><th>Title</th><th>Manager</th>
         <th>Join Date</th><th>Status</th><th>Exit Date</th><th></th>
       </tr></thead><tbody></tbody></table>
     </div></div>
@@ -203,7 +203,10 @@
         <div class="field"><label>Employee ID</label><input type="text" id="emp-id" placeholder="e.g. HV-1042"></div>
         <div class="field"><label>Full Name *</label><input type="text" id="emp-name"></div>
       </div>
-      <div class="field"><label>Email</label><input type="email" id="emp-email"></div>
+      <div class="field-row">
+        <div class="field"><label>Work Email</label><input type="email" id="emp-work-email"></div>
+        <div class="field"><label>Personal Email</label><input type="email" id="emp-personal-email"></div>
+      </div>
       <div class="field-row">
         <div class="field"><label>Department</label><input type="text" id="emp-dept" list="dept-list"></div>
         <div class="field"><label>Job Title</label><input type="text" id="emp-title"></div>
